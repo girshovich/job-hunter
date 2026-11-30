@@ -1447,6 +1447,7 @@
         <div>
           <div style="font-size:11px;font-weight:800;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;margin-bottom:7px">Company info</div>
           <div id="cm-basics"></div>
+          <% if (activeProfile.isAdmin) { %><div id="cm-agency-admin" style="margin-top:11px"></div><% } %>
         </div>
 
         <!-- Stats — one sentence, each figure a link -->
@@ -1863,7 +1864,7 @@
   <script>
   window.JHCompanyModal = (function(){
     const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-    let _name = '', _key = '', _display = '';
+    let _name = '', _key = '', _display = '', _basics = null;
 
     function el(id){ return document.getElementById(id); }
 
@@ -1891,7 +1892,7 @@
       const size = b.employee_count != null ? String(b.employee_count) + ' employees'
                  : b.employee_range ? esc(b.employee_range) + ' employees' : null;
       if (size) rows.push(['Size', size]);
-      rows.push(['Recruiting agency', b.is_agency == null ? 'Unknown' : (b.is_agency ? 'Yes' : 'No')]);
+      rows.push(['Agency', b.is_agency == null ? 'Unknown' : (b.is_agency ? 'Yes' : 'No')]);
 
       let html = '';
       if (b.short_description) {
@@ -1909,7 +1910,25 @@
       box.innerHTML = html;
     }
 
-    const ROLES_LINK = '<a href="/settings?tab=roles" style="color:var(--accent);font-weight:700;text-decoration:none">Roles settings</a>';
+    // Admin only (the container exists only for admins): sets Agency for everyone and locks it
+    // against enrichment. §4 filter-trigger buttons — the DS has no segmented control.
+    function renderAgencyAdmin(b){
+      const box = el('cm-agency-admin');
+      if (!box) return;
+      const cur = b && b.is_agency != null ? Number(b.is_agency) : null;
+      const btn = function(label, v){
+        const on = cur === v;
+        return '<button type="button" onclick="JHCompanyModal.setAgency(' + (v === null ? 'null' : v) + ')" style="display:inline-flex;align-items:center;height:33px;padding:0 11px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;'
+          + (on ? 'color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent-border)' : 'color:var(--muted);background:var(--card);border:1px solid var(--line2)')
+          + '">' + label + '</button>';
+      };
+      box.innerHTML = '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'
+        + btn('Agency', 1) + btn('Not agency', 0) + btn('Unknown', null)
+        + '<span id="cm-agency-status" style="font-size:11.5px;color:var(--faintest);font-weight:600">' + (b && b.agency_locked === 1 ? 'Set by admin' : '') + '</span>'
+        + '</div>';
+    }
+
+    const ROLES_LINK ='<a href="/settings?tab=roles" style="color:var(--accent);font-weight:700;text-decoration:none">Roles settings</a>';
     const BL_NOTE = 'Blacklisting only affects future runs — jobs already saved stay in your lists.';
 
     // Control and its explanation as two columns, so the text wraps against its own left edge
@@ -1965,7 +1984,9 @@
         + stat(c.applications, 'applied', data.links.applications) + '.';
       el('cm-note').value = data.context.note || '';
       el('cm-note-status').classList.add('hidden');
+      _basics = b;
       renderBasics(b);
+      renderAgencyAdmin(b);
       renderBlacklist(data.context);
     }
 
@@ -1979,6 +2000,7 @@
         el('cm-sub').textContent = 'Loading…';
         el('cm-stats').innerHTML = '';
         el('cm-basics').innerHTML = '';
+        if (el('cm-agency-admin')) el('cm-agency-admin').innerHTML = '';
         el('cm-blacklist').innerHTML = '';
         el('cm-note').value = '';
         m.classList.remove('hidden');
@@ -2033,6 +2055,23 @@
           status.textContent = 'Could not blacklist — try again';
         }
         btn.disabled = false; btn.textContent = 'Blacklist';
+      },
+      async setAgency(v){
+        try {
+          const res = await fetch('/api/company/agency', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ company: _name, value: v === null ? null : v === 1 }),
+          });
+          const data = await res.json();
+          if (!data.success) throw new Error();
+          _basics = Object.assign({}, _basics || {}, { is_agency: data.is_agency, agency_locked: 1 });
+          renderBasics(_basics);
+          renderAgencyAdmin(_basics);
+        } catch {
+          const s = el('cm-agency-status');
+          if (s) { s.textContent = 'Could not save'; s.style.color = 'var(--red-ink)'; }
+        }
       },
       async retry(){
         const btn = el('cm-retry');

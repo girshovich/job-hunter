@@ -1407,6 +1407,27 @@ router.post('/company/retry-enrichment', (req: Request, res: Response) => {
   res.json({ success: true, enrich_status: null });
 });
 
+// POST /api/company/agency — admin sets the Agency state for everyone and locks it, so
+// enrichment never overwrites it (manual-agency-state.md). value: true | false | null.
+router.post('/company/agency', (req: Request, res: Response) => {
+  if (!req.profile.isAdmin) { res.status(403).json({ success: false, error: 'Admin only.' }); return; }
+  const b = req.body as Record<string, unknown>;
+  const raw = String(b.company || '').trim();
+  const key = companyKey(raw);
+  const v = b.value;
+  if (!key || !(v === true || v === false || v === null)) {
+    res.status(400).json({ success: false, error: 'Company and value (true, false or null) required.' });
+    return;
+  }
+  const val = v === null ? null : (v ? 1 : 0);
+  getDb().prepare(`
+    INSERT INTO companies (company, display_name, is_agency, agency_locked, fetched_at)
+    VALUES (?, ?, ?, 1, ?)
+    ON CONFLICT(company) DO UPDATE SET is_agency = excluded.is_agency, agency_locked = 1
+  `).run(key, raw, val, new Date().toISOString());
+  res.json({ success: true, is_agency: val, agency_locked: 1 });
+});
+
 // GET /api/company-notes?company=... — fetch note for a company
 router.get('/company-notes', (req: Request, res: Response) => {
   const company = companyKey(String(req.query.company || ''));

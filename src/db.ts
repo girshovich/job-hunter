@@ -1201,6 +1201,18 @@ function runMigrations(db: Database): void {
     console.warn('[db] Migration v_company_website failed (non-fatal):', (err as Error).message);
   }
 
+  // v_company_agency_lock: 1 = the admin set is_agency by hand (manual-agency-state.md), so
+  // enrichment must never overwrite it again.
+  try {
+    const cols = db.prepare(`PRAGMA table_info(companies)`).all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === 'agency_locked')) {
+      db.exec(`ALTER TABLE companies ADD COLUMN agency_locked INTEGER NOT NULL DEFAULT 0`);
+      console.log('[db] Migration v_company_agency_lock: companies.agency_locked added');
+    }
+  } catch (err) {
+    console.warn('[db] Migration v_company_agency_lock failed (non-fatal):', (err as Error).message);
+  }
+
   // v_job_salary: the provider's stated pay, as one display-ready line. Only valig, harvestapi and
   // indeed return compensation at all; every other source leaves it NULL. Not backfillable — the
   // field is written when a posting is first stored, so existing rows stay NULL until re-fetched.

@@ -13,6 +13,7 @@ export interface CompanyBasics {
   employee_count: number | null;
   employee_range: string | null;
   is_agency: number | null;   // NULL = unknown
+  agency_locked: number;      // 1 = set by the admin; enrichment never overwrites it
   source_note: string | null;
   enrich_status: string | null;
   enriched_at: string | null;
@@ -32,7 +33,7 @@ export function getCompanyProfile(key: string): CompanyBasics | null {
   const db = getDb();
   const row = db.prepare<CompanyBasics>(`
     SELECT display_name, logo_url, short_description, employee_count, employee_range,
-           is_agency, source_note, enrich_status, enriched_at
+           is_agency, agency_locked, source_note, enrich_status, enriched_at
       FROM companies WHERE company = ?
   `).get(key);
   return row ?? null;
