@@ -487,20 +487,33 @@ export async function sendDiscoveryEmptyAlert(
   resendApiKey: string,
   emailFrom: string,
   appUrl: string,
+  // Both optional so the Lever caller keeps the original "returned zero companies" email.
+  reason?: string,
+  counts?: { inserted: number; skipped: number; pagesOk: number; pagesFailed: number },
 ): Promise<void> {
-  const html = emailFrame('alert', `
-      <h3 style="margin:0 0 12px;font-size:18px;font-weight:800;color:#000000;letter-spacing:-0.01em;">${label} returned zero companies</h3>
+  const body = reason
+    ? `<h3 style="margin:0 0 12px;font-size:18px;font-weight:800;color:#000000;letter-spacing:-0.01em;">${escapeHtml(label)} needs attention</h3>
+      <p style="color:#000000;font-size:14px;line-height:1.6;margin:0;">
+        A scheduled ${escapeHtml(label)} run ${escapeHtml(reason)}. Check the server logs and the admin ATS panel.
+      </p>`
+    : `<h3 style="margin:0 0 12px;font-size:18px;font-weight:800;color:#000000;letter-spacing:-0.01em;">${label} returned zero companies</h3>
       <p style="color:#000000;font-size:14px;line-height:1.6;margin:0;">
         A scheduled ${label} run completed but produced <strong>no records at all</strong> — neither new nor
         already-known companies. This usually signals an upstream contract break (the source dataset moved,
         emptied, or changed schema) rather than a normal no-op. Check the server logs and the discovery source.
-      </p>`, appUrl);
+      </p>`;
+  const countsLine = counts
+    ? `<p style="color:#000000;font-size:14px;line-height:1.6;margin:12px 0 0;">
+        ${counts.inserted} new · ${counts.skipped} already known · ${counts.pagesOk} pages ok · ${counts.pagesFailed} pages failed
+      </p>`
+    : '';
+  const html = emailFrame('alert', body + countsLine, appUrl);
 
   const resend = new Resend(resendApiKey);
   const { error } = await resend.emails.send({
     from: emailFrom,
     to: recipientEmail,
-    subject: `Job Search — ${label} returned empty`,
+    subject: reason ? `Job Search — ${label} needs attention` : `Job Search — ${label} returned empty`,
     html,
   });
   if (error) throw new Error(error.message);

@@ -317,6 +317,7 @@
               <span class="text-xs text-gray-400"><%= atsSchedules.discovery.cadence %></span>
             </div>
             <p class="text-xs text-gray-400 mt-0.5">via Common Crawl · <%= atsSchedules.discovery.when %> · <span id="ats-disc-tz"><%= settings.timezone || 'UTC' %></span></p>
+            <p id="ats-disc-last" class="text-xs text-gray-400 mt-0.5"></p>
           </div>
         </div>
         <div class="flex items-center justify-between gap-3 sm:justify-end sm:ml-4 flex-shrink-0">
@@ -1449,6 +1450,28 @@ function _setAtsStatsLoading() {
   if (poolEl) poolEl.innerHTML = '<p class="text-xs text-gray-400">Loading…</p>';
 }
 
+// "Last run" under the GH & Ashby discovery row (fix-ATS-disco.md AC7). Red when the run errored or
+// most of its index pages failed; the error text sits in the tooltip.
+function _renderDiscLastRun(st) {
+  const el = document.getElementById('ats-disc-last');
+  if (!el) return;
+  if (!st.ats_disc_last_run_at) { el.textContent = 'Last run: —'; el.style.color = ''; el.title = ''; return; }
+  const d = new Date(st.ats_disc_last_run_at);
+  const p2 = n => String(n).padStart(2, '0');
+  let r = {};
+  try { r = JSON.parse(st.ats_disc_last_result || '{}') || {}; } catch {}
+  const parts = [`Last run: ${p2(d.getDate())}.${p2(d.getMonth() + 1)}.${d.getFullYear()}`];
+  if (st.ats_disc_last_error) parts.push('failed');
+  else {
+    parts.push(`${r.inserted || 0} new`, `${r.pages_failed || 0} failed pages`);
+    if (r.cancelled) parts.push('cancelled');
+  }
+  el.textContent = parts.join(' · ');
+  const bad = !!st.ats_disc_last_error || (r.pages_failed || 0) > (r.pages_ok || 0);
+  el.style.color = bad ? 'var(--red)' : '';
+  el.title = st.ats_disc_last_error || '';
+}
+
 async function loadAtsStats(options = {}) {
   const force = !!options.force;
   if (_atsStatsLoading || (_atsStatsLoaded && !force)) return;
@@ -1475,6 +1498,7 @@ async function loadAtsStats(options = {}) {
         data.settings.ats_pool_lever_last_fetch,
       );
     }
+    if (data.settings) _renderDiscLastRun(data.settings);
     if (data.poolCounts) {
       _renderPoolCounts(
         data.poolCounts.greenhouse,
@@ -1501,7 +1525,7 @@ async function loadAtsStats(options = {}) {
           <th class="pb-1 pr-2 sm:pr-4 font-medium">ATS</th>
           <th class="pb-1 pr-2 sm:pr-4 font-medium">Total</th>
           <th class="pb-1 pr-2 sm:pr-4 font-medium">Active</th>
-          <th class="pb-1 pr-2 sm:pr-4 font-medium">Last discovery</th>
+          <th class="pb-1 pr-2 sm:pr-4 font-medium">Last new board</th>
           <th class="pb-1 font-medium">Last validation</th>
         </tr></thead>
         <tbody>

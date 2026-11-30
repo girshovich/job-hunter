@@ -981,6 +981,25 @@ function runMigrations(db: Database): void {
     console.warn('[db] Migration v_ats_discovery failed (non-fatal):', (err as Error).message);
   }
 
+  // v_ats_disc_run_record: last Greenhouse & Ashby discovery run (fix-ATS-disco.md). MAX(discovered_at)
+  // only moves when a new board lands, so it cannot tell a healthy empty run from a crashed one.
+  try {
+    const done = db.prepare(`SELECT 1 FROM _migrations WHERE name = 'v_ats_disc_run_record'`).get();
+    if (!done) {
+      const cols = (db.prepare(`PRAGMA table_info(settings)`).all() as { name: string }[]).map((c) => c.name);
+      if (!cols.includes('ats_disc_last_run_at'))
+        db.exec(`ALTER TABLE settings ADD COLUMN ats_disc_last_run_at TEXT`);
+      if (!cols.includes('ats_disc_last_result'))
+        db.exec(`ALTER TABLE settings ADD COLUMN ats_disc_last_result TEXT`);
+      if (!cols.includes('ats_disc_last_error'))
+        db.exec(`ALTER TABLE settings ADD COLUMN ats_disc_last_error TEXT`);
+      db.exec(`INSERT INTO _migrations VALUES ('v_ats_disc_run_record')`);
+      console.log('[db] Migration v_ats_disc_run_record: settings discovery run columns added');
+    }
+  } catch (err) {
+    console.warn('[db] Migration v_ats_disc_run_record failed (non-fatal):', (err as Error).message);
+  }
+
   // v_lever_discovery: add Lever-specific discovery settings column + one-time CSV import
   try {
     const done = db.prepare(`SELECT 1 FROM _migrations WHERE name = 'v_lever_discovery'`).get();
@@ -3737,6 +3756,9 @@ export interface SettingsRow {
   ats_pool_ashby_last_fetch: string | null;
   ats_pool_lever_enabled: number;
   ats_pool_lever_last_fetch: string | null;
+  ats_disc_last_run_at: string | null;
+  ats_disc_last_result: string | null;   // JSON: inserted, skipped, pages_ok, pages_failed, snapshots, cancelled
+  ats_disc_last_error: string | null;
   use_jh_credits: number;          // 1 = use JH credits (global admin keys), 0 = use own keys
   user_apify_api_token: string;    // user-specific Apify key (used when use_jh_credits = 0)
   user_openai_api_key: string;     // user-specific OpenAI key (used when use_jh_credits = 0)

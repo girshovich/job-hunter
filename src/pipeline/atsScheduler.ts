@@ -53,9 +53,14 @@ let telegramIngestTask:   ReturnType<typeof cron.schedule> | null = null;
 
 // A scheduled discovery that returns neither new nor already-known companies has almost
 // certainly broken upstream (dataset moved/emptied/changed schema). Alert the admin — a
-// genuine no-op always reports the existing companies as "skipped".
-async function alertIfDiscoveryEmpty(label: string, result: { inserted: number; skipped: number }): Promise<void> {
-  if (result.inserted !== 0 || result.skipped !== 0) return;
+// genuine no-op always reports the existing companies as "skipped". GH & Ashby discovery also
+// alerts when the run threw or most index pages failed (`reason`, with the run's counts).
+async function alertIfDiscoveryEmpty(
+  label: string,
+  result: { inserted: number; skipped: number; pagesOk?: number; pagesFailed?: number } | null,
+  reason?: string,
+): Promise<void> {
+  if (!reason && result && (result.inserted !== 0 || result.skipped !== 0)) return;
   try {
     const db = getDb();
     const admin = db.prepare('SELECT id, email FROM profiles WHERE is_admin = 1 LIMIT 1').get() as { id: number; email?: string } | undefined;
@@ -66,12 +71,15 @@ async function alertIfDiscoveryEmpty(label: string, result: { inserted: number; 
     const resendApiKey = settings?.resend_api_key?.trim() || config.resendApiKey;
     const emailFrom    = settings?.email_from?.trim() || config.emailFrom;
     if (!email || !resendApiKey || !emailFrom) {
-      console.warn(`[${label}] Returned empty but admin email/Resend not configured — alert skipped`);
+      console.warn(`[${label}] Needs an alert but admin email/Resend not configured — alert skipped`);
       return;
     }
-    await sendDiscoveryEmptyAlert(email, label, resendApiKey, emailFrom, settings?.app_url?.trim() || '');
+    const counts = result && result.pagesOk !== undefined && result.pagesFailed !== undefined
+      ? { inserted: result.inserted, skipped: result.skipped, pagesOk: result.pagesOk, pagesFailed: result.pagesFailed }
+      : undefined;
+    await sendDiscoveryEmptyAlert(email, label, resendApiKey, emailFrom, settings?.app_url?.trim() || '', reason, counts);
   } catch (err) {
-    console.error(`[${label}] Failed to send empty-discovery alert:`, err);
+    console.error(`[${label}] Failed to send discovery alert:`, err);
   }
 }
 
@@ -88,9 +96,16 @@ export function startAtsDiscoveryCron(expression: string, timezone = 'UTC'): voi
     try {
       const result = await runDiscovery(getDb(), runId);
       console.log('[ats-discovery] Done:', result);
-      await alertIfDiscoveryEmpty('ATS discovery', result);
+      if (result.inserted === 0 && result.skipped === 0) {
+        await alertIfDiscoveryEmpty('ATS discovery', result,
+          result.pagesFailed > 0 ? `returned no companies (${result.pagesFailed} index pages failed)` : 'returned no companies');
+      } else if (result.pagesFailed > result.pagesOk) {
+        await alertIfDiscoveryEmpty('ATS discovery', result,
+          `finished with ${result.pagesFailed} of ${result.pagesOk + result.pagesFailed} index pages failed`);
+      }
     } catch (err) {
       console.error('[ats-discovery] Error:', err);
+      await alertIfDiscoveryEmpty('ATS discovery', null, `failed: ${(err as Error).message}`);
     } finally {
       endRun(runId);
     }

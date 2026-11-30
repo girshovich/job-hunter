@@ -2158,7 +2158,8 @@ router.get('/ats/status', (req: Request, res: Response) => {
     SELECT ats_discovery_enabled, ats_lever_disc_enabled, ats_validation_enabled,
            ats_pool_gh_enabled, ats_pool_ashby_enabled, ats_pool_gh_last_fetch, ats_pool_ashby_last_fetch,
            ats_pool_lever_enabled, ats_pool_lever_last_fetch,
-           telegram_ingest_enabled, timezone
+           telegram_ingest_enabled, timezone,
+           ats_disc_last_run_at, ats_disc_last_result, ats_disc_last_error
     FROM settings WHERE profile_id = ?
   `).get(req.profile.id) as {
     ats_discovery_enabled: number; ats_lever_disc_enabled: number; ats_validation_enabled: number;
@@ -2166,6 +2167,7 @@ router.get('/ats/status', (req: Request, res: Response) => {
     ats_pool_gh_last_fetch: string | null; ats_pool_ashby_last_fetch: string | null;
     ats_pool_lever_enabled: number; ats_pool_lever_last_fetch: string | null;
     telegram_ingest_enabled: number; timezone: string;
+    ats_disc_last_run_at: string | null; ats_disc_last_result: string | null; ats_disc_last_error: string | null;
   } | undefined;
   const ghCount       = (db.prepare(`SELECT COUNT(*) AS c FROM jobs WHERE job_source = 'Greenhouse'`).get() as { c: number }).c;
   const ashbyCount    = (db.prepare(`SELECT COUNT(*) AS c FROM jobs WHERE job_source = 'Ashby'`).get() as { c: number }).c;
