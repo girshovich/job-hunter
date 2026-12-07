@@ -685,7 +685,8 @@ async function runPipelineInner(trigger: 'scheduled' | 'manual', profileId: numb
           // Push the Desired Titles down to the actor: it matches them the same way step 2 does,
           // and drops the rest before they are billed. An empty filter sends nothing, so a role
           // without Desired Titles keeps fetching everything rather than nothing.
-          ...(scrapingProvider === 'valig' && titleInclude.length > 0 ? { titleInclude } : {}),
+          ...((scrapingProvider === 'valig' || scrapingProvider === 'harvestapi') && titleInclude.length > 0
+            ? { titleInclude } : {}),
         });
         allFetched = fetchResult.jobs;
         if (fetchResult.apifyCostUsd != null) {

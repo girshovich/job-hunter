@@ -74,7 +74,7 @@
             <div id="location-help-body" class="hidden absolute top-6 left-0 z-20 w-80 max-w-[78vw] rounded-lg border border-gray-200 bg-white shadow-2xl px-3.5 py-3">
               <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-500 mb-2">How locations are used</p>
               <div class="space-y-2 text-xs text-gray-500">
-                <div class="flex gap-2.5"><span class="font-medium text-gray-700 flex-none w-28">LinkedIn</span><span>searches your exact areas, unchanged.</span></div>
+                <div class="flex gap-2.5"><span class="font-medium text-gray-700 flex-none w-28">LinkedIn</span><span>searches your exact areas, but needs a place name (no &lsquo;Worldwide&rsquo;).</span></div>
                 <div class="flex gap-2.5"><span class="font-medium text-gray-700 flex-none w-28">Indeed &middot; Greenhouse &middot; Ashby &middot; Lever</span><span>searched by country.</span></div>
                 <div class="flex gap-2.5"><span class="font-medium text-gray-700 flex-none w-28">Telegram</span><span>keeps jobs in your target countries plus jobs with no stated location; the AI judges the rest.</span></div>
               </div>
@@ -91,7 +91,7 @@
         <h3 class="text-sm font-semibold text-gray-800">Job Title</h3>
         <div class="space-y-2 text-xs text-gray-500 leading-relaxed">
           <p>Search Keywords are sent to job boards. Broader keywords = more jobs at higher API cost.</p>
-          <p>Job-board filters often miss relevant roles. Searching for “Senior Product Manager” may miss some jobs with that exact title. It’s safer to search for “Product Manager,” then use Desired Titles to filter.</p>
+          <p>LinkedIn matches keywords by meaning, so it also returns related titles. Search broadly (“Product Manager”) and use Desired Titles to keep only the ones you want.</p>
         </div>
         <div>
           <label class="block text-sm font-medium text-gray-700 mb-1.5">Search Keywords <span class="text-red-500 ml-0.5">*</span></label>
@@ -117,6 +117,7 @@
               <div id="jobtype-help-body" class="hidden absolute top-6 left-0 z-20 w-64 max-w-[78vw] rounded-lg border border-gray-200 bg-white shadow-2xl px-3.5 py-2.5">
                 <p class="text-xs text-gray-500">None selected = every type ok.</p>
                 <p class="text-xs text-gray-500 mt-1.5">StepStone knows only full/part; Indeed, Greenhouse, Telegram &amp; Lever skip this filter. They are checked via AI.</p>
+                <p class="text-xs text-gray-500 mt-1.5">LinkedIn: Fix-term = contract only.</p>
               </div>
             </div>
           </div>

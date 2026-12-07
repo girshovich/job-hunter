@@ -86,11 +86,12 @@ export interface FetchOptions {
    */
   skipJobIds?: string[];
   /**
-   * **valig only.** The role's Desired Titles, one entry per `title_filter` line. The actor keeps a
-   * job when every word of any one entry is present in the title — whole words, any order,
+   * **valig and harvestapi.** The role's Desired Titles, one entry per `title_filter` line. The actor
+   * keeps a job when every word of any one entry is present in the title — whole words, any order,
    * case-insensitive, leading/trailing punctuation trimmed — which is the same rule
-   * `matchesTitleFilter` applies afterwards. Filtered jobs are never pushed to the dataset, so they
-   * are never billed. Omit when the role has no title filter; never send an empty array.
+   * `matchesTitleFilter` applies afterwards. valig takes the entries as-is; harvestapi takes regexes,
+   * so it converts each entry (`toTitleRegexes`). Filtered jobs are never billed. Omit when the role
+   * has no title filter; never send an empty array.
    */
   titleInclude?: string[];
   /**

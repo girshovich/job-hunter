@@ -147,11 +147,12 @@ function mapWorkModes(workModes: string[]): string[] {
 }
 
 // Actor `employmentType` accepts lowercase values (verified): full-time, part-time,
-// contract, internship, temporary. Our "fixedterm" bucket = contract + temporary.
+// contract, internship, volunteer. `temporary` is "no longer supported" since LinkedIn's new
+// search (2026-11) and stops the run, so our "fixedterm" bucket is contract only.
 const EMPLOYMENT_TYPE_MAP: Record<string, string[]> = {
   fulltime: ['full-time'],
   parttime: ['part-time'],
-  fixedterm: ['contract', 'temporary'],
+  fixedterm: ['contract'],
 };
 
 function mapEmploymentTypes(jobTypes: string[]): string[] {
@@ -163,6 +164,18 @@ function getPostedLimit(dateRange: DateRange): string {
   if (dateRange === '24h') return '24h';
   if (dateRange === '7d') return 'week';
   return 'month';
+}
+
+// The actor's `titleInclude` takes JS regexes (it adds the `i` flag). Each Desired Titles entry
+// becomes one lookahead per word, so a title matches when every word of the entry is present as a
+// whole word, in any order — the rule `matchesTitleFilter` (runner.ts) applies afterwards. Words
+// come from a `\W+` split, so they are `[a-z0-9_]` only and need no escaping, and `\b` uses the
+// same word characters as `\W`.
+function toTitleRegexes(entries: string[]): string[] {
+  return entries
+    .map((e) => e.toLowerCase().split(/\W+/).filter(Boolean))
+    .filter((words) => words.length > 0)
+    .map((words) => '^' + words.map((w) => `(?=.*\\b${w}\\b)`).join(''));
 }
 
 const FETCH_MAX_ATTEMPTS = 3;
@@ -183,19 +196,21 @@ export async function fetchWithHarvestApi(
 
   const workplaceType = mapWorkModes(filters.workModes);
   const employmentType = mapEmploymentTypes(filters.jobType);
+  const titleInclude = toTitleRegexes(options.titleInclude ?? []);
 
   const actorInput: Record<string, unknown> = {
-    jobTitles: filters.keywords,
+    searchQueries: filters.keywords,
     locations: filters.locations,
     postedLimit: getPostedLimit(dateRange),
-    sortBy: 'date',
     maxItems: 1000,
     ...(workplaceType.length > 0 && { workplaceType }),
     ...(employmentType.length > 0 && { employmentType }),
+    ...(titleInclude.length > 0 && { titleInclude }),
   };
 
   const keywordsStr = filters.keywords.map((k) => `"${k}"`).join(', ');
-  console.log(`[harvestapi] Starting actor run — ${filters.keywords.length} keywords × ${filters.locations.length} locations: ${keywordsStr}`);
+  console.log(`[harvestapi] Starting actor run — ${filters.keywords.length} keywords × ${filters.locations.length} locations: ${keywordsStr}`
+    + (titleInclude.length ? `, titleInclude: ${titleInclude.join(' | ')}` : ''));
 
   let lastErr: unknown;
   for (let attempt = 1; attempt <= FETCH_MAX_ATTEMPTS; attempt++) {
